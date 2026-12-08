@@ -187,9 +187,9 @@
   <body onload="initMap()">
     <div id="container"></div>
     <div id="toolControl">
-      <div class="toolItem active" id="marker" title="点标记"></div>
+      <div class="toolItem" id="marker" title="点标记"></div>
       <div class="toolItem" id="polyline" title="折线"></div>
-      <div class="toolItem" id="polygon" title="多边形"></div>
+      <div class="toolItem active" id="polygon" title="多边形"></div>
       <div class="toolItem" id="circle" title="圆形"></div>
       <div class="toolItem" id="rectangle" title="矩形"></div>
       <div class="toolItem" id="ellipse" title="椭圆"></div>
@@ -213,7 +213,7 @@
     <script type="text/javascript">
       var map; // 地图
       var editor; // 编辑器
-      var activeType = 'marker'; // 激活的图形编辑类型
+      var activeType = 'polygon'; // 激活的图形编辑类型，默认多边形
 
       // 切换激活图层
       document.getElementById('toolControl').addEventListener('click', (e) => {
@@ -381,7 +381,7 @@
             },
           ],
           actionMode: TMap.tools.constants.EDITOR_ACTION.DRAW, // 编辑器的工作模式
-          activeOverlayId: 'marker', // 激活图层
+          activeOverlayId: 'polygon', // 激活图层，默认多边形
           snappable: true, // 开启吸附
         });
         // 监听绘制结束事件，获取绘制几何图形
