@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <title>绘制几何图形</title>
+  </head>
+  <script charset="utf-8" src="https://map.qq.com/api/gljs?libraries=tools&v=1.exp&key=OB4BZ-D4W3U-B7VVO-4PJWW-6TKDJ-WPB77"></script>
+  <style type="text/css">
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0px;
+      padding: 0px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+        'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      background: #f5f7fa;
+    }
+
+    #container {
+      width: 100%;
+      height: 100%;
+      background: #eef2f7;
+    }
+
+    #toolControl {
+      position: absolute;
+      top: 14px;
+      left: 0px;
+      right: 0px;
+      margin: auto;
+      width: fit-content;
+      display: flex;
+      gap: 4px;
+      padding: 6px;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      z-index: 1001;
+    }
+
+    .toolItem {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      background-size: 26px 26px;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-color: #ffffff;
+      border: 1px solid #ffffff;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .toolItem:hover {
+      border-color: #789cff;
+    }
+
+    .active {
+      border-color: #d5dff2;
+      background-color: #d5dff2;
+    }
+
+    /* 说明文字卡片：悬浮左下角 */
+    body > div:not([id]) {
+      position: absolute;
+      left: 16px;
+      bottom: 64px;
+      width: fit-content;
+      max-width: 430px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #e8e8e8;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      font-size: 12px;
+      line-height: 1.8;
+      color: #666666;
+      z-index: 1001;
+    }
+
+    @media (max-width: 800px) {
+      body > div:not([id]) {
+        display: none;
+      }
+    }
+
+    /* 中间宽度下收窄说明卡片，避免与居中坐标悬浮框重叠 */
+    @media (max-width: 1250px) and (min-width: 801px) {
+      body > div:not([id]) {
+        max-width: calc(50vw - 210px);
+      }
+    }
+
+    /* 多边形坐标悬浮框：底部居中 */
+    #coordCard {
+      position: absolute;
+      left: 50%;
+      bottom: 64px;
+      transform: translateX(-50%);
+      width: 360px;
+      max-width: calc(100vw - 32px);
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #e8e8e8;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+      z-index: 1001;
+    }
+
+    .coordHead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .coordTitle {
+      font-size: 12px;
+      font-weight: 600;
+      color: #34495e;
+    }
+
+    .coordCopyBtn {
+      padding: 2px 10px;
+      border: 1px solid #d9d9d9;
+      border-radius: 4px;
+      background: #ffffff;
+      font-size: 12px;
+      color: #34495e;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .coordCopyBtn:hover {
+      border-color: #789cff;
+      color: #4a7dff;
+    }
+
+    #coordText {
+      margin: 0;
+      padding: 8px 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 11px;
+      line-height: 1.6;
+      color: #666666;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    #marker {
+      background-image: url('https://mapapi.qq.com/web/lbs/javascriptGL/demo/img/marker_editor.png');
+    }
+
+    #polyline {
+      background-image: url('https://mapapi.qq.com/web/lbs/javascriptGL/demo/img/polyline.png');
+    }
+
+    #polygon {
+      background-image: url('https://mapapi.qq.com/web/lbs/javascriptGL/demo/img/polygon.png');
+    }
+
+    #circle {
+      background-image: url('https://mapapi.qq.com/web/lbs/javascriptGL/demo/img/circle.png');
+    }
+
+    #rectangle {
+      background-image: url('https://mapapi.qq.com/web/lbs/javascriptGL/demo/img/rectangle.png');
+    }
+
+    #ellipse {
+      background-image: url('https://mapapi.qq.com/web/lbs/javascriptGL/demo/img/ellipse.png');
+    }
+  </style>
+
+  <body onload="initMap()">
+    <div id="container"></div>
+    <div id="toolControl">
+      <div class="toolItem active" id="marker" title="点标记"></div>
+      <div class="toolItem" id="polyline" title="折线"></div>
+      <div class="toolItem" id="polygon" title="多边形"></div>
+      <div class="toolItem" id="circle" title="圆形"></div>
+      <div class="toolItem" id="rectangle" title="矩形"></div>
+      <div class="toolItem" id="ellipse" title="椭圆"></div>
+    </div>
+    <div>
+      绘制：鼠标左键点击及移动即可绘制图形
+      <br />
+      结束绘制：鼠标左键双击即可结束绘制折线、多边形会自动闭合；圆形、矩形、椭圆单击即可结束
+      <br />
+      中断：绘制过程中按下esc键可中断该过程
+      <br />
+      撤销：使用ctrl+z或鼠标右键可以在绘制线和多边形时撤销上个绘制点
+    </div>
+    <div id="coordCard">
+      <div class="coordHead">
+        <span class="coordTitle">坐标数据</span>
+        <button type="button" class="coordCopyBtn" id="coordCopy">复制</button>
+      </div>
+      <pre id="coordText">绘制图形结束后，坐标会显示在这里</pre>
+    </div>
+    <script type="text/javascript">
+      var map; // 地图
+      var editor; // 编辑器
+      var activeType = 'marker'; // 激活的图形编辑类型
+
+      // 切换激活图层
+      document.getElementById('toolControl').addEventListener('click', (e) => {
+        var id = e.target.id;
+        if (id !== 'toolControl') {
+          document.getElementById(activeType).className = 'toolItem';
+          document.getElementById(id).className = 'toolItem active';
+          activeType = id;
+
+          editor.setActiveOverlay(id);
+        }
+      });
+
+      var coordData = null;
+
+      function toLatLng(p) {
+        return p ? { lat: p.lat, lng: p.lng } : null;
+      }
+
+      function isLatLng(v) {
+        return v && typeof v.lat === 'number' && typeof v.lng === 'number';
+      }
+
+      function normalizePaths(paths) {
+        if (!Array.isArray(paths)) {
+          return [];
+        }
+        if (paths.length && isLatLng(paths[0])) {
+          return paths.map(toLatLng);
+        }
+        return paths.map(normalizePaths);
+      }
+
+      function extractGeometry(type, g) {
+        switch (type) {
+          case 'marker':
+            return toLatLng(g.position);
+          case 'polyline':
+          case 'polygon':
+            return normalizePaths(g.paths);
+          case 'circle':
+            return { center: toLatLng(g.center), radius: g.radius };
+          case 'rectangle':
+            if (g.center && g.width != null) {
+              return { center: toLatLng(g.center), width: g.width, height: g.height };
+            }
+            return normalizePaths(g.paths);
+          case 'ellipse':
+            return {
+              center: toLatLng(g.center),
+              majorRadius: g.majorRadius,
+              minorRadius: g.minorRadius,
+            };
+          default:
+            return null;
+        }
+      }
+
+      // 将图形坐标以压缩 JSON 渲染到悬浮框
+      function showGeometry(type, g) {
+        var data = extractGeometry(type, g);
+        if (data === null) {
+          return;
+        }
+        coordData = data;
+        document.getElementById('coordText').textContent = JSON.stringify(coordData);
+      }
+
+      // 复制坐标
+      document.getElementById('coordCopy').addEventListener('click', function () {
+        if (!coordData) {
+          return;
+        }
+        var btn = this;
+        var text = JSON.stringify(coordData);
+        var done = function (ok) {
+          btn.textContent = ok ? '已复制' : '复制失败';
+          setTimeout(function () {
+            btn.textContent = '复制';
+          }, 1500);
+        };
+        // 剪贴板 API 不可用或被拒绝时，降级为 execCommand
+        var fallback = function () {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try {
+            ok = document.execCommand('copy');
+          } catch (e) {
+            ok = false;
+          }
+          document.body.removeChild(ta);
+          done(ok);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            function () {
+              done(true);
+            },
+            fallback
+          );
+        } else {
+          fallback();
+        }
+      });
+
+      function initMap() {
+        // 初始化地图
+        map = new TMap.Map('container', {
+          zoom: 12, // 设置地图缩放级别
+          center: new TMap.LatLng(39.984104, 116.307503), // 设置地图中心点坐标
+        });
+
+        // 初始化几何图形及编辑器
+        var marker = new TMap.MultiMarker({
+          map: map,
+        });
+        var polyline = new TMap.MultiPolyline({
+          map: map,
+        });
+        var polygon = new TMap.MultiPolygon({
+          map: map,
+        });
+        var circle = new TMap.MultiCircle({
+          map: map,
+        });
+        var rectangle = new TMap.MultiRectangle({
+          map: map,
+        });
+        var ellipse = new TMap.MultiEllipse({
+          map: map,
+        });
+        editor = new TMap.tools.GeometryEditor({
+          // TMap.tools.GeometryEditor 文档地址：https://lbs.qq.com/webApi/javascriptGL/glDoc/glDocEditor
+          map: map, // 编辑器绑定的地图对象
+          overlayList: [
+            // 可编辑图层 文档地址：https://lbs.qq.com/webApi/javascriptGL/glDoc/glDocEditor#4
+            {
+              overlay: marker,
+              id: 'marker',
+            },
+            {
+              overlay: polyline,
+              id: 'polyline',
+            },
+            {
+              overlay: polygon,
+              id: 'polygon',
+            },
+            {
+              overlay: circle,
+              id: 'circle',
+            },
+            {
+              overlay: rectangle,
+              id: 'rectangle',
+            },
+            {
+              overlay: ellipse,
+              id: 'ellipse',
+            },
+          ],
+          actionMode: TMap.tools.constants.EDITOR_ACTION.DRAW, // 编辑器的工作模式
+          activeOverlayId: 'marker', // 激活图层
+          snappable: true, // 开启吸附
+        });
+        // 监听绘制结束事件，获取绘制几何图形
+        editor.on('draw_complete', (geometry) => {
+          var id = geometry.id;
+          var type = editor.getActiveOverlay().id;
+          var overlayRef = {
+            marker: marker,
+            polyline: polyline,
+            polygon: polygon,
+            circle: circle,
+            rectangle: rectangle,
+            ellipse: ellipse,
+          }[type];
+          if (!overlayRef) {
+            return;
+          }
+          var geo = overlayRef.geometries.filter(function (item) {
+            return item.id === id;
+          });
+          if (!geo.length) {
+            return;
+          }
+
+          if (type === 'rectangle') {
+            // 获取矩形顶点坐标
+            console.log('绘制的矩形定位的坐标：', geo[0].paths);
+          }
+
+          if (type === 'polygon') {
+            // 获取多边形顶点坐标
+            console.log('绘制的多边形坐标：', geo[0].paths);
+          }
+
+          // 所有图形的坐标都显示到悬浮框
+          showGeometry(type, geo[0]);
+        });
+      }
+    </script>
+  </body>
+</html>

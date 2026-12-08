@@ -22,7 +22,8 @@ import {
   AudioOutlined,
   FormOutlined,
   ScissorOutlined,
-  PictureOutlined
+  PictureOutlined,
+  EnvironmentOutlined
 } from '@ant-design/icons-vue';
 
 /**
@@ -83,6 +84,14 @@ export const MENU_GROUPS = [
     ]
   },
   {
+    key: 'map',
+    title: '地图工具',
+    icon: EnvironmentOutlined,
+    children: [
+      { path: '/mapPicker', name: '腾讯地图选点', desc: '地图上绘制点线面并复制经纬度坐标' }
+    ]
+  },
+  {
     key: 'education',
     title: '学习教育',
     icon: BookOutlined,
@@ -123,5 +132,6 @@ export const TOOL_ICONS = {
   '/imageCrop': ScissorOutlined,
   '/imageToIco': PictureOutlined,
   '/m4aToMp3': AudioOutlined,
-  '/wxEditor': FormOutlined
+  '/wxEditor': FormOutlined,
+  '/mapPicker': EnvironmentOutlined
 };

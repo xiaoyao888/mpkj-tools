@@ -164,6 +164,16 @@ const routes = [
       }]
     },
     {
+      path: '/mapPicker',
+      name: '腾讯地图选点',
+      component: PageLayout,
+      children:[{
+        path: '/mapPicker',
+        meta:{title:'腾讯地图选点'},
+        component: () => import('@/views/tools/mapPicker.vue')
+      }]
+    },
+    {
       path: '/symbols',
       name: '特殊符号大全',
       component: PageLayout,
