@@ -69,11 +69,21 @@
       background-color: #d5dff2;
     }
 
-    /* 说明文字卡片：悬浮左下角 */
-    body > div:not([id]) {
+    /* 左侧悬浮面板容器：帮助卡片 + 坐标绘制窗口 */
+    #leftPanels {
       position: absolute;
       left: 16px;
       bottom: 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      max-width: calc(100vw - 32px);
+      z-index: 1003;
+    }
+
+    /* 说明文字卡片 */
+    #tipsBox {
       width: fit-content;
       max-width: 430px;
       padding: 10px 14px;
@@ -84,18 +94,29 @@
       font-size: 12px;
       line-height: 1.8;
       color: #666666;
-      z-index: 1001;
+    }
+
+    /* 坐标绘制悬浮窗：默认隐藏，由左下角绘制按钮切换 */
+    #drawCard {
+      display: none;
+      width: 360px;
+      max-width: calc(100vw - 32px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #e8e8e8;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      overflow: hidden;
     }
 
     @media (max-width: 800px) {
-      body > div:not([id]) {
+      #tipsBox {
         display: none;
       }
     }
 
     /* 中间宽度下收窄说明卡片，避免与居中坐标悬浮框重叠 */
     @media (max-width: 1250px) and (min-width: 801px) {
-      body > div:not([id]) {
+      #tipsBox {
         max-width: calc(50vw - 210px);
       }
     }
@@ -147,6 +168,62 @@
       color: #4a7dff;
     }
 
+    /* 按坐标绘制图形的输入区 */
+    .coordDrawRow {
+      display: flex;
+      gap: 6px;
+      padding: 8px 12px;
+    }
+
+    .coordDrawRow select,
+    .coordDrawRow input {
+      height: 26px;
+      padding: 0 8px;
+      border: 1px solid #d9d9d9;
+      border-radius: 4px;
+      background: #ffffff;
+      font-size: 12px;
+      color: #34495e;
+    }
+
+    .coordDrawRow input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .coordDrawRow select:focus,
+    .coordDrawRow input:focus {
+      outline: none;
+      border-color: #789cff;
+    }
+
+    /* 左下角操作按钮 */
+    #mapBtns {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      display: flex;
+      gap: 8px;
+      z-index: 1002;
+    }
+
+    .mapBtn {
+      padding: 4px 14px;
+      border: 1px solid #d9d9d9;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      font-size: 12px;
+      color: #34495e;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mapBtn:hover {
+      border-color: #789cff;
+      color: #4a7dff;
+    }
+
     #coordText {
       margin: 0;
       padding: 8px 12px;
@@ -194,14 +271,33 @@
       <div class="toolItem" id="rectangle" title="矩形"></div>
       <div class="toolItem" id="ellipse" title="椭圆"></div>
     </div>
-    <div>
-      绘制：鼠标左键点击及移动即可绘制图形
-      <br />
-      结束绘制：鼠标左键双击即可结束绘制折线、多边形会自动闭合；圆形、矩形、椭圆单击即可结束
-      <br />
-      中断：绘制过程中按下esc键可中断该过程
-      <br />
-      撤销：使用ctrl+z或鼠标右键可以在绘制线和多边形时撤销上个绘制点
+    <div id="leftPanels">
+      <div id="tipsBox">
+        绘制：鼠标左键点击及移动即可绘制图形
+        <br />
+        结束绘制：鼠标左键双击即可结束绘制折线、多边形会自动闭合；圆形、矩形、椭圆单击即可结束
+        <br />
+        中断：绘制过程中按下esc键可中断该过程
+        <br />
+        撤销：使用ctrl+z或鼠标右键可以在绘制线和多边形时撤销上个绘制点
+      </div>
+      <div id="drawCard">
+        <div class="coordHead">
+          <span class="coordTitle">坐标绘制</span>
+        </div>
+        <div class="coordDrawRow">
+          <select id="coordType">
+            <option value="marker">点标记</option>
+            <option value="polyline">折线</option>
+            <option value="polygon" selected>多边形</option>
+            <option value="circle">圆形</option>
+            <option value="rectangle">矩形</option>
+            <option value="ellipse">椭圆</option>
+          </select>
+          <input id="coordInput" placeholder="粘贴坐标 JSON" />
+          <button type="button" class="coordCopyBtn" id="coordDraw">绘制</button>
+        </div>
+      </div>
     </div>
     <div id="coordCard">
       <div class="coordHead">
@@ -209,6 +305,10 @@
         <button type="button" class="coordCopyBtn" id="coordCopy">复制</button>
       </div>
       <pre id="coordText">绘制图形结束后，坐标会显示在这里</pre>
+    </div>
+    <div id="mapBtns">
+      <button type="button" class="mapBtn" id="toggleCoord">绘制</button>
+      <button type="button" class="mapBtn" id="toggleHelp">帮助</button>
     </div>
     <script type="text/javascript">
       var map; // 地图
@@ -228,6 +328,7 @@
       });
 
       var coordData = null;
+      var overlayMap = {};
 
       function toLatLng(p) {
         return p ? { lat: p.lat, lng: p.lng } : null;
@@ -324,6 +425,141 @@
         }
       });
 
+      function toLatLngObj(p) {
+        if (!p || typeof p.lat !== 'number' || typeof p.lng !== 'number') {
+          return null;
+        }
+        return new TMap.LatLng(p.lat, p.lng);
+      }
+
+      function normalizeInputPaths(paths) {
+        return paths.map(function (item) {
+          return Array.isArray(item) ? normalizeInputPaths(item) : toLatLngObj(item);
+        });
+      }
+
+      // 根据坐标 JSON 构造对应图层的几何对象
+      function buildGeometry(type, data) {
+        switch (type) {
+          case 'marker':
+            var position = toLatLngObj(data);
+            return position ? { position: position } : null;
+          case 'polyline':
+            var path = Array.isArray(data) ? data : data && data.path;
+            if (!Array.isArray(path)) {
+              return null;
+            }
+            var linePoint = path.map(toLatLngObj);
+            return linePoint.length >= 2 && linePoint.indexOf(null) === -1 ? { path: linePoint } : null;
+          case 'polygon':
+            var paths = Array.isArray(data) ? data : data && data.paths;
+            if (!Array.isArray(paths) || paths.length < 3) {
+              return null;
+            }
+            return { paths: normalizeInputPaths(paths) };
+          case 'circle':
+            var circleCenter = data && toLatLngObj(data.center);
+            return circleCenter && typeof data.radius === 'number'
+              ? { center: circleCenter, radius: data.radius }
+              : null;
+          case 'rectangle':
+            var rectCenter = data && toLatLngObj(data.center);
+            return rectCenter && typeof data.width === 'number' && typeof data.height === 'number'
+              ? { center: rectCenter, width: data.width, height: data.height }
+              : null;
+          case 'ellipse':
+            var ellipseCenter = data && toLatLngObj(data.center);
+            return ellipseCenter &&
+              typeof data.majorRadius === 'number' &&
+              typeof data.minorRadius === 'number'
+              ? { center: ellipseCenter, majorRadius: data.majorRadius, minorRadius: data.minorRadius }
+              : null;
+          default:
+            return null;
+        }
+      }
+
+      // 按坐标输入绘制图形
+      document.getElementById('coordDraw').addEventListener('click', function () {
+        var btn = this;
+        var feedback = function (msg) {
+          btn.textContent = msg;
+          setTimeout(function () {
+            btn.textContent = '绘制';
+          }, 1500);
+        };
+
+        if (!window.editor) {
+          feedback('地图未就绪');
+          return;
+        }
+
+        var type = document.getElementById('coordType').value;
+        var raw = document.getElementById('coordInput').value.trim();
+        if (!raw) {
+          feedback('请粘贴坐标');
+          return;
+        }
+
+        var data;
+        try {
+          data = JSON.parse(raw);
+        } catch (e) {
+          feedback('JSON 无效');
+          return;
+        }
+
+        var geometry = buildGeometry(type, data);
+        var overlay = overlayMap[type];
+        if (!geometry || !overlay) {
+          feedback('格式不符');
+          return;
+        }
+
+        overlay.setGeometries((overlay.geometries || []).concat([geometry]));
+        feedback('已绘制');
+      });
+
+      // 取坐标数据中的第一个经纬度
+      function firstLatLng(data) {
+        if (!data) {
+          return null;
+        }
+        if (typeof data.lat === 'number' && typeof data.lng === 'number') {
+          return data;
+        }
+        if (Array.isArray(data)) {
+          for (var i = 0; i < data.length; i++) {
+            var found = firstLatLng(data[i]);
+            if (found) {
+              return found;
+            }
+          }
+          return null;
+        }
+        return firstLatLng(data.center || data.path || data.paths || null);
+      }
+
+      // 左下角按钮：显示/隐藏坐标绘制悬浮窗，打开时定位到第一个经纬度
+      document.getElementById('toggleCoord').addEventListener('click', function () {
+        var card = document.getElementById('drawCard');
+        var hidden = getComputedStyle(card).display === 'none';
+        card.style.display = hidden ? 'block' : 'none';
+        if (hidden && window.map && coordData) {
+          var target = firstLatLng(coordData);
+          if (target) {
+            map.setCenter(new TMap.LatLng(target.lat, target.lng));
+          }
+        }
+      });
+
+      // 左下角按钮：显示/隐藏帮助卡片
+      document.getElementById('toggleHelp').addEventListener('click', function () {
+        var tips = document.getElementById('tipsBox');
+        var hidden = getComputedStyle(tips).display === 'none';
+        tips.style.display = hidden ? 'block' : 'none';
+      });
+
       function initMap() {
         // 初始化地图
         map = new TMap.Map('container', {
@@ -350,6 +586,14 @@
         var ellipse = new TMap.MultiEllipse({
           map: map,
         });
+        overlayMap = {
+          marker: marker,
+          polyline: polyline,
+          polygon: polygon,
+          circle: circle,
+          rectangle: rectangle,
+          ellipse: ellipse,
+        };
         editor = new TMap.tools.GeometryEditor({
           // TMap.tools.GeometryEditor 文档地址：https://lbs.qq.com/webApi/javascriptGL/glDoc/glDocEditor
           map: map, // 编辑器绑定的地图对象
@@ -419,6 +663,31 @@
           // 所有图形的坐标都显示到悬浮框
           showGeometry(type, geo[0]);
         });
+
+        // 地址栏 ?p= 坐标参数：解析为多边形绘制到地图，并定位到第一个点
+        (function () {
+          var raw = new URLSearchParams(location.search).get('p');
+          if (!raw) {
+            return;
+          }
+          var data;
+          try {
+            data = JSON.parse(raw);
+          } catch (e) {
+            console.warn('地址栏 p 参数不是有效 JSON', e);
+            return;
+          }
+          var geometry = buildGeometry('polygon', data);
+          if (!geometry) {
+            console.warn('地址栏 p 参数格式不符');
+            return;
+          }
+          polygon.setGeometries((polygon.geometries || []).concat([geometry]));
+          var target = firstLatLng(data);
+          if (target) {
+            map.setCenter(new TMap.LatLng(target.lat, target.lng));
+          }
+        })();
       }
     </script>
   </body>
