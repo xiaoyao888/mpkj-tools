@@ -1,57 +1,57 @@
 @echo off
-chcp 65001 >nul
+chcp 936 >nul
 setlocal
 
 cd /d "%~dp0"
 
 echo ============================================
-echo  éƒ¨ç½²è„šæœ¬ï¼šåŒæ­¥ dist -^> docs å¹¶æ¨é€åˆ° GitHub
+echo  ²¿Êğ½Å±¾£ºÍ¬²½ dist -^> docs ²¢ÍÆËÍµ½ GitHub
 echo ============================================
 echo.
 
-REM æ£€æŸ¥ package.json æ˜¯å¦å­˜åœ¨
+REM ¼ì²é package.json ÊÇ·ñ´æÔÚ
 if not exist "package.json" (
-    echo [é”™è¯¯] æœªæ‰¾åˆ° package.json
+    echo [´íÎó] Î´ÕÒµ½ package.json
     pause
     exit /b 1
 )
 
-REM 0. æ‹‰å–æœ€æ–°ä»£ç 
-echo [0/6] æ‹‰å–æœ€æ–°ä»£ç  (git pull) ...
+REM 0. À­È¡×îĞÂ´úÂë
+echo [0/6] À­È¡×îĞÂ´úÂë (git pull) ...
 git pull origin
 if errorlevel 1 (
-    echo [é”™è¯¯] git pull å¤±è´¥ï¼Œè¯·æ£€æŸ¥ç½‘ç»œæˆ–è§£å†³å†²çªåé‡è¯•
+    echo [´íÎó] git pull Ê§°Ü£¬Çë¼ì²éÍøÂç»ò½â¾ö³åÍ»ºóÖØÊÔ
     pause
     exit /b 1
 )
-echo æ‹‰å–å®Œæˆ
+echo À­È¡Íê³É
 echo.
 
-REM 1. æ‰§è¡Œæ„å»º
-echo [1/6] æ‰§è¡Œ npm run build ...
+REM 1. Ö´ĞĞ¹¹½¨
+echo [1/6] Ö´ĞĞ npm run build ...
 call npm run build
 if errorlevel 1 (
-    echo [é”™è¯¯] æ„å»ºå¤±è´¥ï¼Œè¯·æ£€æŸ¥ä»£ç åé‡è¯•
+    echo [´íÎó] ¹¹½¨Ê§°Ü£¬Çë¼ì²é´úÂëºóÖØÊÔ
     pause
     exit /b 1
 )
-echo æ„å»ºå®Œæˆ
+echo ¹¹½¨Íê³É
 echo.
 
-REM æ£€æŸ¥ docs ç›®å½•
+REM ¼ì²é docs Ä¿Â¼
 if not exist "docs" (
-    echo [é”™è¯¯] æœªæ‰¾åˆ° docs ç›®å½•
+    echo [´íÎó] Î´ÕÒµ½ docs Ä¿Â¼
     pause
     exit /b 1
 )
 if not exist "dist" (
-    echo [é”™è¯¯] æ„å»ºæˆåŠŸä½†æœªç”Ÿæˆ dist ç›®å½•
+    echo [´íÎó] ¹¹½¨³É¹¦µ«Î´Éú³É dist Ä¿Â¼
     pause
     exit /b 1
 )
 
-REM 1. åˆ é™¤ docs ä¸‹é™¤ CNAME å¤–çš„æ‰€æœ‰å†…å®¹
-echo [2/6] æ¸…ç† docs ç›®å½•ï¼ˆä¿ç•™ CNAMEï¼‰...
+REM 1. É¾³ı docs ÏÂ³ı CNAME ÍâµÄËùÓĞÄÚÈİ
+echo [2/6] ÇåÀí docs Ä¿Â¼£¨±£Áô CNAME£©...
 if exist "docs\CNAME" (
     move /y "docs\CNAME" "%temp%\CNAME_deploy.tmp" >nul
 )
@@ -60,20 +60,20 @@ del /q /f "docs\*"
 if exist "%temp%\CNAME_deploy.tmp" (
     move /y "%temp%\CNAME_deploy.tmp" "docs\CNAME" >nul
 )
-echo å·²æ¸…ç† docs ç›®å½•ï¼ŒCNAME å·²ä¿ç•™
+echo ÒÑÇåÀí docs Ä¿Â¼£¬CNAME ÒÑ±£Áô
 echo.
 
-REM 2. å¤åˆ¶ dist ä¸‹æ‰€æœ‰æ–‡ä»¶åˆ° docs
-echo [3/6] å¤åˆ¶ dist åˆ° docs ...
+REM 2. ¸´ÖÆ dist ÏÂËùÓĞÎÄ¼şµ½ docs
+echo [3/6] ¸´ÖÆ dist µ½ docs ...
 xcopy "dist\*" "docs\" /e /i /y /q
-echo å¤åˆ¶å®Œæˆ
+echo ¸´ÖÆÍê³É
 echo.
 
-REM 3. Git æäº¤
-echo [4/6] æäº¤åˆ° Git ...
+REM 3. Git Ìá½»
+echo [4/6] Ìá½»µ½ Git ...
 git add -A
 if errorlevel 1 (
-    echo [é”™è¯¯] git add å¤±è´¥
+    echo [´íÎó] git add Ê§°Ü
     pause
     exit /b 1
 )
@@ -82,26 +82,26 @@ git diff --cached --quiet
 if errorlevel 1 (
     git commit -m "deploy: update docs from dist"
     if errorlevel 1 (
-        echo [é”™è¯¯] git commit å¤±è´¥
+        echo [´íÎó] git commit Ê§°Ü
         pause
         exit /b 1
     )
 ) else (
-    echo æ²¡æœ‰å˜æ›´éœ€è¦æäº¤
+    echo Ã»ÓĞ±ä¸üĞèÒªÌá½»
 )
 echo.
 
-REM 4. æ¨é€åˆ°è¿œç¨‹
-echo [5/6] æ¨é€åˆ° GitHub ...
+REM 4. ÍÆËÍµ½Ô¶³Ì
+echo [5/6] ÍÆËÍµ½ GitHub ...
 git push origin
 if errorlevel 1 (
-    echo [é”™è¯¯] git push å¤±è´¥ï¼Œè¯·æ£€æŸ¥ç½‘ç»œæˆ–æƒé™
+    echo [´íÎó] git push Ê§°Ü£¬Çë¼ì²éÍøÂç»òÈ¨ÏŞ
     pause
     exit /b 1
 )
 
 echo.
 echo ============================================
-echo  éƒ¨ç½²å®Œæˆï¼
+echo  ²¿ÊğÍê³É£¡
 echo ============================================
 pause

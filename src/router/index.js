@@ -164,6 +164,16 @@ const routes = [
       }]
     },
     {
+      path: '/iphoneFrame',
+      name: 'iPhone截图套壳',
+      component: PageLayout,
+      children:[{
+        path: '/iphoneFrame',
+        meta:{title:'iPhone截图套壳'},
+        component: () => import('@/views/tools/iphoneFrame.vue')
+      }]
+    },
+    {
       path: '/mapPicker',
       name: '腾讯地图选点',
       component: PageLayout,

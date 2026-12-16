@@ -23,6 +23,7 @@ import {
   FormOutlined,
   ScissorOutlined,
   PictureOutlined,
+  MobileOutlined,
   EnvironmentOutlined
 } from '@ant-design/icons-vue';
 
@@ -64,6 +65,7 @@ export const MENU_GROUPS = [
       { path: '/watermark', name: '图片加水印', desc: '批量添加文字水印' },
       { path: '/imageCrop', name: '图片裁剪压缩', desc: '在线裁剪图片并压缩体积' },
       { path: '/imageToIco', name: '图片转ICO', desc: 'PNG/JPG 转多尺寸 ICO 图标' },
+      { path: '/iphoneFrame', name: 'iPhone截图套壳', desc: '各型号 iPhone 截图套壳导出 PNG' },
       { path: '/fileToBase64', name: '文件转Base64', desc: '文件转 Base64 编码' },
       { path: '/m4aToMp3', name: 'M4A批量转MP3', desc: '批量将 M4A 音频转换为 MP3' }
     ]
@@ -131,6 +133,7 @@ export const TOOL_ICONS = {
   '/watermark': HighlightOutlined,
   '/imageCrop': ScissorOutlined,
   '/imageToIco': PictureOutlined,
+  '/iphoneFrame': MobileOutlined,
   '/m4aToMp3': AudioOutlined,
   '/wxEditor': FormOutlined,
   '/mapPicker': EnvironmentOutlined
