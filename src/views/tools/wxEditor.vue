@@ -10,7 +10,7 @@
         <div class="brand-mark"><EditOutlined /></div>
         <div class="brand-copy">
           <h1>公众号文章编辑器</h1>
-          <span>UEditor</span>
+          <span>AiEditor</span>
         </div>
       </div>
 
@@ -19,6 +19,13 @@
       </div>
 
       <div class="top-actions">
+        <a-tooltip :title="aiConfigured ? 'AI 已配置，点击修改模型' : '配置 AI 模型'">
+          <a-button @click="openAISettings">
+            <template #icon><RobotOutlined /></template>
+            AI 设置
+          </a-button>
+        </a-tooltip>
+        <span v-if="aiConfigured" class="ai-status-dot" title="AI 已就绪"></span>
         <a-button @click="saveDraft">
           <template #icon><SaveOutlined /></template>
           保存
@@ -128,10 +135,29 @@
         <div class="editor-meta">
           <div class="editor-state">
             <span class="state-dot" :class="{ ready: editorReady }"></span>
-            {{ editorReady ? '编辑器已就绪' : '正在加载 UEditor' }}
+            {{ editorReady ? '编辑器已就绪' : '正在加载编辑器' }}
           </div>
           <div class="meta-actions">
             <span>{{ textCount }} 字</span>
+            <a-button
+              type="text"
+              size="small"
+              :loading="imageUploading"
+              :disabled="!editorReady"
+              title="上传本地图片并插入到光标处"
+              @click="pickLocalImages"
+            >
+              <template #icon><PictureOutlined /></template>
+              上传图片
+            </a-button>
+            <input
+              ref="imageInputRef"
+              class="local-image-input"
+              type="file"
+              accept="image/*"
+              multiple
+              @change="handleLocalImagesChange"
+            />
             <a-popconfirm title="确定清空正文吗？" ok-text="清空" cancel-text="取消" @confirm="clearContent">
               <a-button type="text" danger size="small">
                 <template #icon><DeleteOutlined /></template>
@@ -142,12 +168,7 @@
         </div>
 
         <div class="editor-section">
-          <VueUeditorWrap
-            v-model="editorContent"
-            :config="editorConfig"
-            editor-id="miaopai-wx-editor"
-            @ready="handleEditorReady"
-          />
+          <div ref="editorHost" class="aieditor-host"></div>
         </div>
       </main>
     </div>
@@ -161,18 +182,74 @@
       <article class="wechat-preview">
         <h1>{{ articleTitle || '未命名文章' }}</h1>
         <div class="preview-meta">公众号文章编辑器</div>
-        <div class="preview-content" v-html="editorContent"></div>
+        <div class="preview-content" v-html="wechatHtml"></div>
       </article>
     </a-drawer>
+
+    <a-modal
+      v-model:open="aiSettingsOpen"
+      title="AI 模型设置"
+      :ok-text="aiForm.apiKey ? '保存并启用' : '保存'"
+      cancel-text="取消"
+      @ok="saveAISettings"
+    >
+      <div class="ai-settings">
+        <a-alert
+          type="info"
+          show-icon
+          message="API Key 仅保存在当前浏览器本地，不会上传到服务器；浏览器会直连模型服务商。"
+          class="ai-settings-tip"
+        />
+        <a-form layout="vertical" class="ai-settings-form">
+          <a-form-item label="服务商">
+            <a-select v-model:value="aiForm.provider" @change="handleProviderChange">
+              <a-select-option v-for="p in aiProviders" :key="p.id" :value="p.id">
+                {{ p.name }}（{{ p.model || '自定义' }}）
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item label="模型名称">
+            <a-input v-model:value="aiForm.model" placeholder="例如 deepseek-chat" allow-clear />
+          </a-form-item>
+          <a-form-item label="API Key">
+            <a-input-password v-model:value="aiForm.apiKey" placeholder="输入服务商提供的 API Key" allow-clear />
+          </a-form-item>
+          <a-form-item label="接口地址（可选）">
+            <a-input v-model:value="aiForm.baseURL" placeholder="留空使用服务商默认地址" allow-clear />
+          </a-form-item>
+        </a-form>
+        <div class="ai-settings-footer">
+          <span v-if="aiConfigured" class="ai-configured-text">当前已启用：{{ aiConfigured.provider }} / {{ aiConfigured.model }}</span>
+          <a-button v-if="aiConfigured" type="link" danger size="small" @click="removeAISettings">清除配置</a-button>
+        </div>
+      </div>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { message } from 'ant-design-vue';
-import { VueUeditorWrap } from 'vue-ueditor-wrap';
+import {
+  clearEditor,
+  createWechatEditor,
+  getDraftSnapshot,
+  getInnerHtml,
+  htmlForWechat,
+  insertInlineText,
+  insertLocalImages,
+  insertMaterialBlock
+} from '@/editor/wechatMaterial';
+import {
+  AI_PROVIDERS,
+  buildAIServiceConfig,
+  clearAIConfig,
+  getProvider,
+  loadAIConfig,
+  saveAIConfig
+} from '@/editor/aiConfig';
 import {
   AppstoreOutlined,
   ArrowLeftOutlined,
@@ -185,7 +262,9 @@ import {
   FontSizeOutlined,
   HighlightOutlined,
   NotificationOutlined,
+  PictureOutlined,
   ProfileOutlined,
+  RobotOutlined,
   SaveOutlined,
   ScissorOutlined,
   TagsOutlined
@@ -237,11 +316,23 @@ const databaseInitializing = ref(true);
 const databaseReady = ref(false);
 const databaseError = ref('');
 const articleTitle = ref('');
+/** 编辑器内部 HTML（含占位节点），用于草稿保存与字数统计 */
 const editorContent = ref('');
+/** 导出给公众号/预览用的 HTML（素材已还原为原始样式） */
+const wechatHtml = ref('');
+const editorHost = ref(null);
 const editorInstance = shallowRef(null);
 const editorReady = ref(false);
 const previewOpen = ref(false);
 const viewportWidth = ref(window.innerWidth);
+const imageInputRef = ref(null);
+const imageUploading = ref(false);
+
+// AI 模型配置
+const aiProviders = AI_PROVIDERS;
+const aiConfigured = ref(null);
+const aiSettingsOpen = ref(false);
+const aiForm = ref({ provider: 'deepseek', model: '', apiKey: '', baseURL: '' });
 let searchTimer = null;
 let querySequence = 0;
 let suppressNextPageLoad = false;
@@ -261,32 +352,13 @@ const activeSymbols = computed(() => {
   return SYMBOL_GROUPS.find((group) => group.title === selectedCategory.value)?.symbols || [];
 });
 
-const textCount = computed(() => editorContent.value.replace(/<[^>]*>/g, '').replace(/\s/g, '').length);
+const textCount = computed(() => {
+  if (!wechatHtml.value) return 0;
+  const container = document.createElement('div');
+  container.innerHTML = wechatHtml.value;
+  return (container.textContent || '').replace(/\s/g, '').length;
+});
 const previewWidth = computed(() => viewportWidth.value < 640 ? '100%' : 430);
-
-const editorConfig = {
-  UEDITOR_HOME_URL: '/ueditor/',
-  initialFrameHeight: 500,
-  initialFrameWidth: '100%',
-  toolbars: [
-    [ 'source', '|', 'undo', 'redo', '|', 'bold', 'italic', 'underline', 'fontborder', 'strikethrough', 'superscript', 'subscript', 'removeformat', 'formatmatch', 'autotypeset', 'blockquote', 'pasteplain', '|', 'forecolor', 'backcolor', 'insertorderedlist', 'insertunorderedlist', '|',
-      'fullscreen','rowspacingtop', 'rowspacingbottom', 'lineheight', '|',
-      'customstyle', 'paragraph', 'fontfamily', 'fontsize', '|',
-      'directionalityltr', 'directionalityrtl', 'indent', '|',
-      'justifyleft', 'justifycenter', 'justifyright', 'justifyjustify', '|', 'touppercase', 'tolowercase', '|',
-      'link', 'unlink', 'anchor', '|', 'imagenone', 'imageleft', 'imageright', 'imagecenter', '|',
-      'simpleupload', 'insertimage', 'emotion', 'scrawl', 'insertvideo', 'attachment', 'insertcode', 'pagebreak', 'template', 'background', '|',
-      'horizontal', 'date', 'time', 'spechars', 'wordimage', '|',
-      'inserttable', 'deletetable', 'insertparagraphbeforetable', 'insertrow', 'deleterow', 'insertcol', 'deletecol', 'mergecells', 'mergeright', 'mergedown', 'splittocells', 'splittorows', 'splittocols', 'charts', '|',
-      'print', 'preview', 'searchreplace', 'drafts' ]
-  ],
-  serverUrl: '',
-  enableBase64: true,
-  imageActionName: 'uploadimage',
-  imageAllowFiles: ['.png', '.jpg', '.jpeg', '.gif', '.bmp'],
-  allowDivTransToP: false,
-  retainOnlyLabelPasted: true
-};
 
 function handleModeChange(mode) {
   const first = mode === 'templates'
@@ -355,58 +427,111 @@ async function initializeMaterials() {
   }
 }
 
-function handleEditorReady(editor) {
-  editorInstance.value = editor;
-  editorReady.value = true;
+function syncEditorState() {
+  editorContent.value = getInnerHtml(editorInstance.value);
+  wechatHtml.value = htmlForWechat(editorInstance.value);
+}
+
+function handleEditorUpdate() {
+  nextTick(syncEditorState);
 }
 
 function insertMaterial(item) {
-  const html = `<p><br></p>${item.content}<p><br></p>`;
-  if (editorInstance.value) editorInstance.value.execCommand('inserthtml', html);
-  else editorContent.value += html;
+  if (!editorInstance.value) {
+    message.warning('编辑器尚未就绪，请稍后再试');
+    return;
+  }
+  insertMaterialBlock(editorInstance.value, item.content);
+  nextTick(syncEditorState);
   message.success(`已插入“${item.title}”`);
 }
 
 function insertSymbol(symbol) {
-  if (editorInstance.value) editorInstance.value.execCommand('inserttext', symbol);
-  else editorContent.value += symbol;
+  if (!editorInstance.value) return;
+  insertInlineText(editorInstance.value, symbol);
+  nextTick(syncEditorState);
+}
+
+function pickLocalImages() {
+  if (!editorInstance.value) {
+    message.warning('编辑器尚未就绪，请稍后再试');
+    return;
+  }
+  imageInputRef.value?.click();
+}
+
+async function handleLocalImagesChange(event) {
+  const input = event.target;
+  const files = Array.from(input.files || []);
+  // 清空 value，允许连续选择同一张图片
+  input.value = '';
+  if (!files.length) return;
+
+  imageUploading.value = true;
+  try {
+    const result = await insertLocalImages(editorInstance.value, files);
+    await nextTick();
+    syncEditorState();
+    if (result.inserted) message.success(`已插入 ${result.inserted} 张图片`);
+    if (result.skipped) message.warning(`${result.skipped} 个文件不是图片，已跳过`);
+    if (result.failed) message.error(`${result.failed} 张图片读取失败`);
+  } finally {
+    imageUploading.value = false;
+  }
 }
 
 function clearContent() {
-  if (editorInstance.value) editorInstance.value.setContent('');
+  clearEditor(editorInstance.value);
   editorContent.value = '';
+  wechatHtml.value = '';
 }
 
 function saveDraft() {
-  localStorage.setItem(DRAFT_KEY, JSON.stringify({
-    title: articleTitle.value,
-    content: editorContent.value,
-    savedAt: Date.now()
-  }));
-  message.success('草稿已保存');
+  const snapshot = getDraftSnapshot(editorInstance.value);
+  // 草稿只需要可还原的 JSON；不再重复写入 innerHtml/wechatHtml，
+  // 否则内嵌本地图片（Data URL）会在三份副本里重复，很快撑爆 localStorage。
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      title: articleTitle.value,
+      format: snapshot.format,
+      json: snapshot.json,
+      savedAt: Date.now()
+    }));
+    message.success('草稿已保存');
+  } catch (error) {
+    console.error(error);
+    if (error?.name === 'QuotaExceededError' || error?.code === 22) {
+      message.error('本地存储空间不足：正文中的本地图片较大，草稿未保存，请先复制正文备份');
+    } else {
+      message.error('草稿保存失败，请重试');
+    }
+  }
 }
 
 async function copyRichText() {
-  if (!editorContent.value.trim()) {
+  const html = wechatHtml.value;
+  if (!html.trim()) {
     message.warning('正文为空');
     return;
   }
-  const plainText = editorContent.value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  const plainText = (container.textContent || '').replace(/\s+/g, ' ').trim();
   try {
     if (navigator.clipboard?.write && window.ClipboardItem) {
       await navigator.clipboard.write([
         new ClipboardItem({
-          'text/html': new Blob([editorContent.value], { type: 'text/html' }),
+          'text/html': new Blob([html], { type: 'text/html' }),
           'text/plain': new Blob([plainText], { type: 'text/plain' })
         })
       ]);
     } else {
-      fallbackCopyRichText(editorContent.value);
+      fallbackCopyRichText(html);
     }
     message.success('正文已复制，可粘贴到公众号编辑器');
   } catch (error) {
     console.error(error);
-    fallbackCopyRichText(editorContent.value);
+    fallbackCopyRichText(html);
     message.success('正文已复制');
   }
 }
@@ -430,12 +555,87 @@ function fallbackCopyRichText(html) {
 
 function loadDraft() {
   try {
-    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    if (!draft) return;
-    articleTitle.value = draft.title || '';
-    editorContent.value = draft.content || '';
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
   } catch {
     localStorage.removeItem(DRAFT_KEY);
+    return null;
+  }
+}
+
+function applyAIService() {
+  if (!editorInstance.value) return;
+  editorInstance.value.setAIService(buildAIServiceConfig(aiConfigured.value));
+}
+
+function openAISettings() {
+  const current = aiConfigured.value;
+  aiForm.value = {
+    provider: current?.provider || 'deepseek',
+    model: current?.model || getProvider('deepseek').model,
+    apiKey: current?.apiKey || '',
+    baseURL: current?.baseURL || ''
+  };
+  aiSettingsOpen.value = true;
+}
+
+function handleProviderChange(provider) {
+  const preset = getProvider(provider);
+  aiForm.value.model = preset.model || '';
+  aiForm.value.baseURL = preset.baseURL || '';
+}
+
+function saveAISettings() {
+  const form = aiForm.value;
+  if (!form.model?.trim()) {
+    message.warning('请填写模型名称');
+    return;
+  }
+  if (!form.apiKey?.trim()) {
+    message.warning('请填写 API Key');
+    return;
+  }
+  if (!buildAIServiceConfig(form)) {
+    message.warning('配置不完整，无法启用 AI');
+    return;
+  }
+
+  saveAIConfig(form);
+  aiConfigured.value = loadAIConfig();
+  applyAIService();
+  aiSettingsOpen.value = false;
+  message.success('AI 模型配置已保存并启用');
+}
+
+function removeAISettings() {
+  clearAIConfig();
+  aiConfigured.value = null;
+  applyAIService();
+  aiSettingsOpen.value = false;
+  message.success('已清除 AI 配置');
+}
+
+function mountEditor(draft) {
+  const isNewFormat = draft?.format === 'aieditor-wechat-block';
+  const initialContent = isNewFormat && draft.json ? draft.json : '<p></p>';
+
+  editorInstance.value = createWechatEditor({
+    element: editorHost.value,
+    content: initialContent,
+    onUpdate: handleEditorUpdate,
+    aiService: buildAIServiceConfig(aiConfigured.value)
+  });
+  editorReady.value = true;
+  nextTick(syncEditorState);
+
+  // 兼容 UEditor 时代的旧草稿：整段作为素材原子块导入，避免内联样式被清洗
+  if (draft && !isNewFormat && draft.content) {
+    window.setTimeout(() => {
+      if (!editorInstance.value) return;
+      insertMaterialBlock(editorInstance.value, draft.content);
+      nextTick(syncEditorState);
+      message.info('旧版草稿已整体导入');
+    }, 400);
   }
 }
 
@@ -461,8 +661,11 @@ watch(keyword, () => {
 });
 
 onMounted(() => {
-  loadDraft();
+  const draft = loadDraft();
+  articleTitle.value = draft?.title || '';
+  aiConfigured.value = loadAIConfig();
   initializeMaterials();
+  mountEditor(draft);
   window.addEventListener('resize', updateViewport, { passive: true });
 });
 
@@ -470,6 +673,7 @@ onBeforeUnmount(() => {
   window.clearTimeout(searchTimer);
   querySequence += 1;
   window.removeEventListener('resize', updateViewport);
+  editorInstance.value?.destroy?.();
   editorInstance.value = null;
 });
 </script>
@@ -549,6 +753,34 @@ onBeforeUnmount(() => {
 .top-actions {
   justify-content: flex-end;
   gap: 8px;
+}
+
+.ai-status-dot {
+  width: 7px;
+  height: 7px;
+  margin-left: -4px;
+  background: #2aae60;
+  border-radius: 50%;
+}
+
+.ai-settings-tip {
+  margin-bottom: 16px;
+}
+
+.ai-settings-form {
+  margin-top: 4px;
+}
+
+.ai-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+}
+
+.ai-configured-text {
+  color: #7a8798;
+  font-size: 12px;
 }
 
 .workspace {
@@ -767,14 +999,60 @@ onBeforeUnmount(() => {
   box-shadow: 0 5px 20px rgba(31, 45, 61, 0.07);
 }
 
-.editor-section :deep(.edui-editor) {
-  width: 100% !important;
+.local-image-input {
+  display: none;
+}
+
+.aieditor-host {
+  min-height: 540px;
+}
+
+.editor-section :deep(.aieditor) {
   border: 0;
+  border-radius: 0;
   box-shadow: none;
 }
 
-.editor-section :deep(.edui-editor-iframeholder) {
-  width: 100% !important;
+/* 素材块在编辑区的占位预览，提示这是一整块公众号素材 */
+.editor-section :deep(.wechat-material-block) {
+  position: relative;
+  margin: 6px 0;
+  outline: 1px dashed #d9e2ee;
+  outline-offset: 2px;
+  cursor: text;
+  transition: outline-color 0.15s, box-shadow 0.15s;
+}
+
+.editor-section :deep(.wechat-material-block:hover) {
+  outline-color: #91caff;
+}
+
+.editor-section :deep(.wechat-material-block.is-selected) {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+.editor-section :deep(.wechat-material-block.is-editing) {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.12);
+  cursor: text;
+}
+
+/* 编辑态角标：告诉用户现在可以直接改素材里的字 */
+.editor-section :deep(.wechat-material-block.is-editing)::before {
+  content: '编辑中 · Esc 或点空白处退出';
+  position: absolute;
+  top: -22px;
+  left: 0;
+  z-index: 5;
+  padding: 1px 8px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 20px;
+  background: #1677ff;
+  border-radius: 4px 4px 4px 0;
+  pointer-events: none;
 }
 
 .wechat-preview {

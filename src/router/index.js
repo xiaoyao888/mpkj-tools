@@ -1,11 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 
-import rateCalc from '../views/tools/rateCalc.vue'
-import pwdGen from '../views/tools/pwdGen.vue'
-import rmbConverter from '../views/tools/RMBConverter.vue'
-import daxiaoxie from "@/views/tools/daxiaoxie.vue"
-import gobang from "@/views/games/gobang.vue";
-import chineseToPinyin from "@/views/tools/chineseToPinyin.vue";
+// 注意：所有工具页面统一走下方的路由懒加载（() => import(...)）。
+// 切勿在此处静态 import 工具组件，否则会把组件及其重型依赖
+// （如 chineseToPinyin 的 pinyin 词典）全部打进主包 index.js。
 import Home from "@/views/Home.vue";
 import BlankLayout from "@/components/layouts/BlankLayout.vue";
 import PageLayout from "@/components/layouts/PageLayout.vue";
