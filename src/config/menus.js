@@ -24,7 +24,8 @@ import {
   ScissorOutlined,
   PictureOutlined,
   MobileOutlined,
-  EnvironmentOutlined
+  EnvironmentOutlined,
+  VideoCameraOutlined
 } from '@ant-design/icons-vue';
 
 /**
@@ -67,7 +68,8 @@ export const MENU_GROUPS = [
       { path: '/imageToIco', name: '图片转ICO', desc: 'PNG/JPG 转多尺寸 ICO 图标' },
       { path: '/iphoneFrame', name: 'iPhone截图套壳', desc: '各型号 iPhone 截图套壳导出 PNG' },
       { path: '/fileToBase64', name: '文件转Base64', desc: '文件转 Base64 编码' },
-      { path: '/m4aToMp3', name: 'M4A批量转MP3', desc: '批量将 M4A 音频转换为 MP3' }
+      { path: '/m4aToMp3', name: 'M4A批量转MP3', desc: '批量将 M4A 音频转换为 MP3' },
+      { path: '/videoToMp3', name: '视频提取音频', desc: '从视频中单独提取音频并转为 MP3' }
     ]
   },
   {
@@ -135,6 +137,7 @@ export const TOOL_ICONS = {
   '/imageToIco': PictureOutlined,
   '/iphoneFrame': MobileOutlined,
   '/m4aToMp3': AudioOutlined,
+  '/videoToMp3': VideoCameraOutlined,
   '/wxEditor': FormOutlined,
   '/mapPicker': EnvironmentOutlined
 };

@@ -241,6 +241,16 @@ const routes = [
       }]
     },
     {
+      path: '/videoToMp3',
+      name: '视频提取音频',
+      component: PageLayout,
+      children:[{
+        path: '/videoToMp3',
+        meta:{title:'视频提取音频'},
+        component: () => import('@/views/tools/videoToMp3.vue')
+      }]
+    },
+    {
       path: '/wxEditor',
       name: '公众号文章编辑器',
       component: BlankLayout,
