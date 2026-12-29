@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 
 // 注意：所有工具页面统一走下方的路由懒加载（() => import(...)）。
 // 切勿在此处静态 import 工具组件，否则会把组件及其重型依赖
@@ -251,6 +251,16 @@ const routes = [
       }]
     },
     {
+      path: '/audioMerge',
+      name: '音频合并',
+      component: PageLayout,
+      children:[{
+        path: '/audioMerge',
+        meta:{title:'音频合并'},
+        component: () => import('@/views/tools/audioMerge.vue')
+      }]
+    },
+    {
       path: '/wxEditor',
       name: '公众号文章编辑器',
       component: BlankLayout,
@@ -263,7 +273,7 @@ const routes = [
 ]
 
 const router = createRouter({
-    history: createWebHashHistory(),
+    history: createWebHistory(),
     routes
 })
 
